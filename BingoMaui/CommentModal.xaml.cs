@@ -51,6 +51,9 @@ public partial class CommentModal : ContentPage
             {
                 comment.FormattedTime = FormatTimeAgo(comment.Timestamp);
 
+                if (string.IsNullOrWhiteSpace(comment.PlayerColor))
+                    comment.PlayerColor = "#999999"; // grå default
+
                 if (game.PlayerInfo.TryGetValue(comment.UserId, out var stats))
                     comment.PlayerColor = stats.Color;
             }

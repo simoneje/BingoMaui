@@ -1,5 +1,7 @@
 ﻿using BingoMaui.Services;
 using BingoMaui.Services.Backend;
+using System.Collections.ObjectModel;
+
 namespace BingoMaui;
 
 public partial class GameSettings : ContentPage
@@ -9,6 +11,8 @@ public partial class GameSettings : ContentPage
     private Dictionary<string, PlayerStats> _playerInfo;
     private string _selectedColor = "";
     private bool _isHost = false;
+    private readonly ObservableCollection<PlayerRow> _players = new();
+    private record PlayerRow(string PlayerId, string Nickname);
 
     public GameSettings(string gameId, Dictionary<string, PlayerStats> playerInfo)
     {
@@ -16,7 +20,7 @@ public partial class GameSettings : ContentPage
         _gameId = gameId;
         _playerInfo = playerInfo ?? new();
 
-        GameNameLabel.Text = $"Spel-ID: {gameId}";
+        GameNameLabel.Text = $"Spel-ID: PLACEHOLDER";
 
         // Du kan köra både Picker och klickbara rutor – välj vad du vill använda.
         ColorPicker.ItemsSource = new List<string>
@@ -51,13 +55,17 @@ public partial class GameSettings : ContentPage
 
                 if (_isHost && game.PlayerInfo != null)
                 {
+                    _players.Clear();
                     var players = game.PlayerInfo
-                        .Where(kv => kv.Key != game.HostId) // dölj värden själv
-                        .Select(kv => new { PlayerId = kv.Key, Nickname = kv.Value.Nickname })
-                        .OrderBy(x => x.Nickname)
-                        .ToList();
+                        .Where(kv => kv.Key != game.HostId)
+                        .Select(kv => new PlayerRow(kv.Key, kv.Value.Nickname))
+                        .OrderBy(p => p.Nickname);
 
-                    PlayersList.ItemsSource = players;
+                    foreach (var p in players)
+                        _players.Add(p);
+
+                    PlayersList.ItemsSource = _players;
+
                 }
                 else
                 {
@@ -132,11 +140,32 @@ public partial class GameSettings : ContentPage
 
     // === Danger zone (delete) ===
 
+    // Helper: är texten giltig?
+    private bool IsDeleteTextValid() =>
+        string.Equals(DeleteConfirmEntry?.Text?.Trim(), "delete", StringComparison.OrdinalIgnoreCase);
+
+    // Valfri “shake” animation för feedback
+    private async Task Shake(View v)
+    {
+        const uint dur = 40;
+        await v.TranslateTo(-8, 0, dur);
+        await v.TranslateTo(8, 0, dur);
+        await v.TranslateTo(-6, 0, dur);
+        await v.TranslateTo(6, 0, dur);
+        await v.TranslateTo(0, 0, dur);
+    }
+
     private void OnDeleteConfirmTextChanged(object sender, TextChangedEventArgs e)
     {
-        // enable knappen endast om texten är "delete" (ej case sensitive)
-        var ok = string.Equals(e.NewTextValue?.Trim(), "delete", StringComparison.OrdinalIgnoreCase);
-        DeleteGameButton.IsEnabled = _isHost && ok;
+        var ok = IsDeleteTextValid();
+
+        // Visuell feedback
+        DeleteHintLabel.IsVisible = !ok;
+        DeleteGameButton.Opacity = ok ? 1.0 : 0.6;
+
+        // Lätt bakgrundsröd när fel
+        DeleteConfirmEntry.BackgroundColor = ok ? Colors.White : Color.FromArgb("#fff1f2");
+        DeleteConfirmEntry.TextColor = Colors.Black;
     }
 
     private async void OnDeleteGameClicked(object sender, EventArgs e)
@@ -147,27 +176,44 @@ public partial class GameSettings : ContentPage
             return;
         }
 
-        // (Extra) sista bekräftelse
-        var really = await DisplayAlert("Ta bort spel",
-            "Är du säker? Detta går inte att ångra och spelet försvinner för alla.",
-            "Ta bort", "Avbryt");
-
-        if (!really) return;
-
-        DeleteGameButton.IsEnabled = false;
-
-        var ok = await BackendServices.GameService.DeleteGameAsync(_gameId);
-        if (!ok)
+        // Ge respons om texten inte är korrekt
+        if (!IsDeleteTextValid())
         {
-            DeleteGameButton.IsEnabled = true;
+            await DisplayAlert("Bekräftelse krävs",
+                "Skriv 'delete' i fältet ovanför för att kunna ta bort spelet.",
+                "OK");
+            DeleteConfirmEntry?.Focus();
+            await Shake(DeleteConfirmEntry);
             return;
         }
 
-        // Rensa cache och navigera bort
-        AccountServices.RemoveGameFromCache(_gameId);
-        await DisplayAlert("Borttaget", "Spelet har tagits bort.", "OK");
-        await Navigation.PopToRootAsync();
+        // Extra bekräftelse
+        var really = await DisplayAlert("Ta bort spel",
+            "Är du säker? Detta går inte att ångra och spelet försvinner för alla.",
+            "Ta bort", "Avbryt");
+        if (!really) return;
+
+        try
+        {
+            IsBusy = true; // om du har overlay/spinner
+
+            var ok = await BackendServices.GameService.DeleteGameAsync(_gameId);
+            if (!ok)
+            {
+                await DisplayAlert("Fel", "Kunde inte ta bort spelet. Försök igen.", "OK");
+                return;
+            }
+
+            AccountServices.RemoveGameFromCache(_gameId);
+            await DisplayAlert("Borttaget", "Spelet har tagits bort.", "OK");
+            await Navigation.PopToRootAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
+
     private async void OnKickPlayerClicked(object sender, EventArgs e)
     {
         if (sender is Button btn && btn.CommandParameter is string targetUserId)
@@ -191,24 +237,14 @@ public partial class GameSettings : ContentPage
                 AccountServices.SaveGameToCache(cached);
             }
 
-            await DisplayAlert("Klart", "Spelaren har kickats.", "OK"); 
+            await DisplayAlert("Klart", "Spelaren har kickats.", "OK");
 
             // ladda om listan snabbt
-            var game = await BackendServices.GameService.GetGameByIdAsync(_gameId);
-            if (_isHost && game?.PlayerInfo != null)
-            {
-                var players = game.PlayerInfo
-                    .Where(kv => kv.Key != game.HostId)
-                    .Select(kv => new { PlayerId = kv.Key, Nickname = kv.Value.Nickname })
-                    .OrderBy(x => x.Nickname)
-                    .ToList();
+            var toRemove = _players.FirstOrDefault(p => p.PlayerId == targetUserId);
+            if (toRemove != null)
+                _players.Remove(toRemove);
 
-                PlayersList.ItemsSource = players;
-            }
-            else
-            {
-                PlayersList.ItemsSource = null;
-            }
+            await DisplayAlert("Klart", "Spelaren har kickats.", "OK");
         }
     }
 
