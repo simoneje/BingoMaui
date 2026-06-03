@@ -1,6 +1,7 @@
 ﻿using BingoMaui;
 using BingoMaui.Services;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 namespace BingoMaui;
 
 public partial class Leaderboard : ContentPage
@@ -44,7 +45,6 @@ public partial class Leaderboard : ContentPage
                 PlayerId = kvp.Key
             })
             .ToList();
-
         _entries = sorted;
         LeaderboardCollectionView.ItemsSource = _entries;
     }
