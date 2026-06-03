@@ -1,6 +1,4 @@
-﻿using Firebase;
-using BingoMaui;
-using Google.Cloud.Firestore;
+﻿using BingoMaui;
 using BingoMaui.Services;
 using System.Collections.ObjectModel;
 namespace BingoMaui;

@@ -1,8 +1,11 @@
+using BingoMaui.Components;
 using BingoMaui.Services;
 using BingoMaui.Services.Backend;
+using CommunityToolkit.Maui;
+using CommunityToolkit.Maui.Extensions;
 using CommunityToolkit.Maui.Views;
 using System.Windows.Input;
-using BingoMaui.Components;
+
 
 namespace BingoMaui;
 
@@ -106,7 +109,12 @@ public partial class CommentModal : ContentPage
     private async void OnMoreOptionsClicked(object sender, EventArgs e)
     {
         var popup = new MoreOptionsPopup(_gameId);
-        await this.ShowPopupAsync(popup);
+
+        await this.ShowPopupAsync(
+            popup,
+            new PopupOptions(),
+            CancellationToken.None
+        );
     }
 
     private string FormatTimeAgo(DateTime timestamp)
