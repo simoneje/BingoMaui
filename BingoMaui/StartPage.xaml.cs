@@ -1,6 +1,5 @@
 ﻿using BingoMaui.Services;
 using BingoMaui.Services.Backend;
-using Firebase.Auth;
 using static System.Net.Mime.MediaTypeNames;
 using System;
 namespace BingoMaui;

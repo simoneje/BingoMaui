@@ -33,7 +33,59 @@ namespace BingoMaui
             // Reagera på storleksändring (rotation, fönsterändring)
             SizeChanged += OnPageSizeChanged;
         }
+        // ====== Livscykel ======
+        protected override async void OnAppearing()
+        {
+            base.OnAppearing();
 
+            // 0) UserId (lokalt via din helper)
+            _currentUserId = await BackendServices.GetUserIdAsync();
+
+            // 1) Sätt tile size direkt (rendera utan att vänta på SizeChanged)
+            EnsureTileSizeEarly();
+
+            // 2) Rendera snabbt från cache
+            var cachedGame = AccountServices.LoadGameFromCache(_gameId);
+            if (cachedGame != null)
+            {
+                _inviteCode = cachedGame.InviteCode;
+                _challenges = Converters.ConvertBingoCardsToChallenges(cachedGame.Cards);
+                InviteCodeLabel.Text = _inviteCode;
+                PopulateBingoGrid(_challenges);
+            }
+
+            // 3) Hämta färskt & uppdatera vid behov
+            await WithBusy( async () =>
+            {
+                try
+                {
+                    var latestGame = await BackendServices.GameService.GetGameByIdAsync(_gameId);
+                    if (latestGame == null) return;
+
+                    bool shouldRefresh =
+                        cachedGame == null ||
+                        (cachedGame.Cards?.Count ?? 0) != (latestGame.Cards?.Count ?? 0) ||
+                        !(cachedGame.Cards?.Select(c => c.CardId) ?? Enumerable.Empty<string>())
+                            .SequenceEqual(latestGame.Cards?.Select(c => c.CardId) ?? Enumerable.Empty<string>());
+
+                    if (shouldRefresh)
+                    {
+                        _challenges = Converters.ConvertBingoCardsToChallenges(latestGame.Cards);
+                        PopulateBingoGrid(_challenges);
+                    }
+
+                    _inviteCode = latestGame.InviteCode;
+                    InviteCodeLabel.Text = _inviteCode;
+
+                    // 4) Uppdatera cache
+                    AccountServices.SaveGameToCache(latestGame);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"🔌 Fel vid hämtning från backend: {ex.Message}");
+                }
+            });
+        }
         // ====== Layout helpers ======
         private double CalcTileSizeFromWidth(double widthLogical)
         {
@@ -77,58 +129,6 @@ namespace BingoMaui
                     if (_challenges.Count > 0)
                         PopulateBingoGrid(_challenges);
                 }
-            }
-        }
-
-        // ====== Livscykel ======
-        protected override async void OnAppearing()
-        {
-            base.OnAppearing();
-
-            // 0) UserId (lokalt via din helper)
-            _currentUserId = await BackendServices.GetUserIdAsync();
-
-            // 1) Sätt tile size direkt (rendera utan att vänta på SizeChanged)
-            EnsureTileSizeEarly();
-
-            // 2) Rendera snabbt från cache
-            var cachedGame = AccountServices.LoadGameFromCache(_gameId);
-            if (cachedGame != null)
-            {
-                _inviteCode = cachedGame.InviteCode;
-                _challenges = Converters.ConvertBingoCardsToChallenges(cachedGame.Cards);
-                InviteCodeLabel.Text = _inviteCode;
-                PopulateBingoGrid(_challenges);
-            }
-
-            // 3) Hämta färskt & uppdatera vid behov
-            try
-            {
-                var latestGame = await BackendServices.GameService.GetGameByIdAsync(_gameId);
-                if (latestGame != null)
-                {
-                    bool shouldRefresh =
-                        cachedGame == null ||
-                        cachedGame.Cards?.Count != latestGame.Cards?.Count ||
-                        !cachedGame.Cards.Select(c => c.CardId)
-                                         .SequenceEqual(latestGame.Cards.Select(c => c.CardId));
-
-                    if (shouldRefresh)
-                    {
-                        _challenges = Converters.ConvertBingoCardsToChallenges(latestGame.Cards);
-                        PopulateBingoGrid(_challenges);
-                    }
-
-                    _inviteCode = latestGame.InviteCode;
-                    InviteCodeLabel.Text = _inviteCode;
-
-                    // 4) Uppdatera cache
-                    AccountServices.SaveGameToCache(latestGame);
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"🔌 Fel vid hämtning från backend: {ex.Message}");
             }
         }
 
@@ -334,6 +334,11 @@ namespace BingoMaui
             if (text.Length > 30) return 8;
             if (text.Length > 20) return 10;
             return 12;
+        }
+        private async Task WithBusy(Func<Task> op)
+        {
+            try { IsBusy = true; await op(); }
+            finally { IsBusy = false; }
         }
 
         private async Task ShowAllCompletedPlayers(List<CompletedInfo> completedList)

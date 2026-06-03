@@ -1,7 +1,4 @@
-﻿
-using static Google.Rpc.Context.AttributeContext.Types;
-using Firebase.Auth;
-using BingoMaui.Services;
+﻿using BingoMaui.Services;
 using BingoMaui.Services.Backend;
 using System;
 using BingoMaui.Services.Auth;

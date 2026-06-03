@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="BingoMaui.BingoBricka"
+             x:Name="ThisBusyPage"
              Title="Bingobricka">
 
     <!-- Root utan ScrollView; vi har vår egen 2D-scroll i mittsektionen -->
@@ -61,5 +62,18 @@
               TextColor="White"
               Padding="10"/>
         </StackLayout>
+        
+        <!-- ========== BUSY OVERLAY (överst) ========== -->
+        <!--<Grid Grid.RowSpan="3"
+              IsVisible="{Binding IsBusy, Source={x:Reference ThisBusyPage}}"
+              InputTransparent="False"
+              BackgroundColor="#20000000">
+            <ActivityIndicator IsRunning="True"
+                             VerticalOptions="Center"
+                             HorizontalOptions="Center"
+                             WidthRequest="56"
+                             HeightRequest="56"/>
+        </Grid>-->
+        <!-- =========================================== -->
     </Grid>
 </ContentPage>

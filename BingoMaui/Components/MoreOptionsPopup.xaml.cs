@@ -1,5 +1,5 @@
 ﻿using CommunityToolkit.Maui.Views;
-using Google.Cloud.Firestore;
+using CommunityToolkit.Maui.Extensions;
 using BingoMaui.Services;
 using System.ComponentModel.Design;
 
@@ -57,20 +57,20 @@ namespace BingoMaui.Components
             //    // FirestoreService måste ha referenser till gameId, challengeTitle osv – skicka in dem!
             //    await _firestoreService.ToggleReactionAsync(game.DocumentId, _commentId, App.CurrentUserProfile.UserId, emoji);
             //}
-            Close(); // Stäng popup
+            await CloseAsync(); // Stäng popup
         }
 
 
-        private void OnDeleteClicked(object sender, EventArgs e)
+        private async void OnDeleteClicked(object sender, EventArgs e)
         {
             // Här kan du lägga in logik för att ta bort kommentaren
             Console.WriteLine("Ta bort kommentaren!");
-            Close();
+            await CloseAsync();
         }
 
-        private void OnCloseClicked(object sender, EventArgs e)
+        private async void OnCloseClicked(object sender, EventArgs e)
         {
-            Close();
+            await CloseAsync();
         }
     }
 }
